@@ -4,54 +4,95 @@ using UnityEngine;
 public class TrackGenerator : MonoBehaviour
 {
     [Header("Configuración de Pista")]
-    public GameObject[] tilePrefabs;   // Lista de moldes (Prefabs) de tramos disponibles
-    public Transform playerTransform;  // Referencia a la Foca para saber por dónde va
+    public GameObject[] tilePrefabs;    // Moldes de pista (TramoBase)
+    public Transform playerTransform;   // Referencia a la Foca
+
+    [Header("Moldes de Obstáculos y Peces")]
+    public GameObject obstaclePrefab;   // Aquí conectaremos el Prefab Obstaculo
+    public GameObject fishPrefab;       // Aquí conectaremos el Prefab Pez
 
     [Header("Ajustes de Generación")]
-    public float tileLength = 50f;     // Largo exacto de cada tramo (nuestro suelo mide 50 en Z)
-    public int numberOfTiles = 4;      // Cuántos tramos existen a la vez en pantalla
-    public float safeZone = 60f;       // Distancia de margen antes de borrar un tramo viejo
+    public float tileLength = 50f;
+    public int numberOfTiles = 4;
+    public float safeZone = 60f;
 
-    private float spawnZ = 0f;         // Posición Z donde se colocará el siguiente tramo
-    private List<GameObject> activeTiles = new List<GameObject>(); // Lista de tramos activos
+    private float spawnZ = 0f;
+    private List<GameObject> activeTiles = new List<GameObject>();
+
+    // Las 3 posiciones X (carriles) donde pueden aparecer cosas
+    private float[] lanes = new float[] { -4f, 0f, 4f };
 
     void Start()
     {
-        // Al empezar la partida, creamos los primeros 4 tramos seguidos
         for (int i = 0; i < numberOfTiles; i++)
         {
-            SpawnTile();
+            // En el primer tramo (i == 0) pasamos 'false' para que salga vacío
+            // y la foca no aparezca encima de una roca nada más empezar
+            SpawnTile(i > 0);
         }
     }
 
     void Update()
     {
-        // Comprobamos si la foca ya ha avanzado lo suficiente como para necesitar un tramo nuevo
-        // y borrar el más antiguo que quedó detrás de la cámara
         if (playerTransform.position.z - safeZone > (spawnZ - numberOfTiles * tileLength))
         {
-            SpawnTile();
+            SpawnTile(true);
             DeleteTile();
         }
     }
 
-    // Crea un tramo nuevo al final de la pista
-    void SpawnTile()
+    void SpawnTile(bool spawnItems)
     {
-        // Elegimos un molde al azar de nuestra lista (ahora solo tenemos 1, luego pondremos varios)
         int randomIndex = Random.Range(0, tilePrefabs.Length);
-
-        // Instantiate fabrica una copia del Prefab en la posición (0, 0, spawnZ) sin rotarlo
         GameObject newTile = Instantiate(tilePrefabs[randomIndex], Vector3.forward * spawnZ, Quaternion.identity);
 
-        // Lo apuntamos en nuestra lista de tramos activos
-        activeTiles.Add(newTile);
+        // Si toca poner elementos en este tramo, los generamos encima
+        if (spawnItems)
+        {
+            SpawnItemsOnTile(newTile);
+        }
 
-        // Adelantamos el punto de creación 50 metros para el próximo tramo
+        activeTiles.Add(newTile);
         spawnZ += tileLength;
     }
 
-    // Borra el tramo más antiguo (el primero de la lista) para no gastar memoria
+    void SpawnItemsOnTile(GameObject tile)
+    {
+        // Repartimos 3 filas de elementos a lo largo de los 50 metros del tramo
+        float[] zPositions = new float[] { -15f, 0f, 15f };
+
+        foreach (float zPos in zPositions)
+        {
+            // Elegimos un carril (0, 1 o 2) que quedará LIBRE de obstáculos en esta fila
+            int safeLane = Random.Range(0, lanes.Length);
+
+            for (int lane = 0; lane < lanes.Length; lane++)
+            {
+                if (lane == safeLane)
+                {
+                    // En el carril libre, hay un 70% de probabilidad de poner una fila de 3 peces
+                    if (fishPrefab != null && Random.value < 0.7f)
+                    {
+                        for (int i = -1; i <= 1; i++)
+                        {
+                            GameObject fish = Instantiate(fishPrefab, tile.transform);
+                            fish.transform.localPosition = new Vector3(lanes[lane], 1f, zPos + (i * 2.5f));
+                        }
+                    }
+                }
+                else
+                {
+                    // En los otros dos carriles, hay un 65% de probabilidad de poner un obstáculo
+                    if (obstaclePrefab != null && Random.value < 0.65f)
+                    {
+                        GameObject obs = Instantiate(obstaclePrefab, tile.transform);
+                        obs.transform.localPosition = new Vector3(lanes[lane], 1.25f, zPos);
+                    }
+                }
+            }
+        }
+    }
+
     void DeleteTile()
     {
         Destroy(activeTiles[0]);

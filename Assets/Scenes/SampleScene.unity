@@ -480,6 +480,8 @@ MonoBehaviour:
   tilePrefabs:
   - {fileID: 2872779157529790096, guid: 5c8a30e2f7d36190ea347937fdf249a1, type: 3}
   playerTransform: {fileID: 1647214828}
+  obstaclePrefab: {fileID: 8543601766316082276, guid: e1d67ba7bc4efc92f8374dcf47461bbc, type: 3}
+  fishPrefab: {fileID: 5604601858432108600, guid: b346f6db71eab7442bb16d876093e02b, type: 3}
   tileLength: 50
   numberOfTiles: 4
   safeZone: 60
@@ -493,6 +495,54 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -8.31137, y: -0, z: -0.62674}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1437062567
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1437062569}
+  - component: {fileID: 1437062568}
+  m_Layer: 0
+  m_Name: GameManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1437062568
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1437062567}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2339ad55a9637eec29b3d40c0056a3f6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GameManager
+  playerTransform: {fileID: 1647214828}
+  isGameOver: 0
+  fishCount: 0
+  distance: 0
+--- !u!4 &1437062569
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1437062567}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -8.26905, y: 0, z: -31.71696}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -514,7 +564,7 @@ GameObject:
   - component: {fileID: 1647214830}
   m_Layer: 0
   m_Name: Foca
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -567,7 +617,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 5c6ed997ac5595a93bb44adeef656448, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -666,3 +716,4 @@ SceneRoots:
   - {fileID: 832575519}
   - {fileID: 1647214828}
   - {fileID: 880954671}
+  - {fileID: 1437062569}
