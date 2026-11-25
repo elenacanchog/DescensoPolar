@@ -3,99 +3,99 @@ using UnityEngine;
 
 public class TrackGenerator : MonoBehaviour
 {
-    [Header("Configuración de Pista")]
-    public GameObject[] tilePrefabs;    // Moldes de pista (TramoBase)
-    public Transform playerTransform;   // Referencia a la Foca
+    [Header("Moldes (Prefabs)")]
+    public GameObject trackPrefab;
+    public GameObject[] obstaclePrefabs;   // Lista de obstáculos (Roca, Pino, Tronco)
+    public GameObject[] fishPrefabs;       // Lista de peces (Pez, Pez2, Pez3)
 
-    [Header("Moldes de Obstáculos y Peces")]
-    public GameObject obstaclePrefab;   // Aquí conectaremos el Prefab Obstaculo
-    public GameObject fishPrefab;       // Aquí conectaremos el Prefab Pez
-
-    [Header("Ajustes de Generación")]
-    public float tileLength = 50f;
-    public int numberOfTiles = 4;
-    public float safeZone = 60f;
+    [Header("Referencias y Configuración")]
+    public Transform playerTransform;
+    public float trackLength = 40f;
+    public int initialTracks = 5;
 
     private float spawnZ = 0f;
-    private List<GameObject> activeTiles = new List<GameObject>();
-
-    // Las 3 posiciones X (carriles) donde pueden aparecer cosas
-    private float[] lanes = new float[] { -4f, 0f, 4f };
+    private List<GameObject> activeTracks = new List<GameObject>();
+    private float[] lanes = new float[] { -3.5f, 0f, 3.5f };
 
     void Start()
     {
-        for (int i = 0; i < numberOfTiles; i++)
+        for (int i = 0; i < initialTracks; i++)
         {
-            // En el primer tramo (i == 0) pasamos 'false' para que salga vacío
-            // y la foca no aparezca encima de una roca nada más empezar
-            SpawnTile(i > 0);
+            // Solo el primer tramo (40 m) sale limpio para dar margen al arrancar
+            SpawnTrack(i >= 1);
         }
     }
 
     void Update()
     {
-        if (playerTransform.position.z - safeZone > (spawnZ - numberOfTiles * tileLength))
+        if (playerTransform == null) return;
+
+        if (playerTransform.position.z - 50f > spawnZ - (initialTracks * trackLength))
         {
-            SpawnTile(true);
-            DeleteTile();
+            SpawnTrack(true);
+            DeleteOldTrack();
         }
     }
 
-    void SpawnTile(bool spawnItems)
+    void SpawnTrack(bool spawnObjects)
     {
-        int randomIndex = Random.Range(0, tilePrefabs.Length);
-        GameObject newTile = Instantiate(tilePrefabs[randomIndex], Vector3.forward * spawnZ, Quaternion.identity);
+        GameObject newTrack = Instantiate(trackPrefab, Vector3.forward * spawnZ, Quaternion.identity);
+        activeTracks.Add(newTrack);
 
-        // Si toca poner elementos en este tramo, los generamos encima
-        if (spawnItems)
+        if (spawnObjects)
         {
-            SpawnItemsOnTile(newTile);
+            PopulateTrack(newTrack);
         }
 
-        activeTiles.Add(newTile);
-        spawnZ += tileLength;
+        spawnZ += trackLength;
     }
 
-    void SpawnItemsOnTile(GameObject tile)
+    void PopulateTrack(GameObject track)
     {
-        // Repartimos 3 filas de elementos a lo largo de los 50 metros del tramo
-        float[] zPositions = new float[] { -15f, 0f, 15f };
+        // Generamos 2 filas de elementos dentro de cada tramo de 40 metros
+        float[] rowOffsets = new float[] { 10f, 28f };
 
-        foreach (float zPos in zPositions)
+        foreach (float offsetZ in rowOffsets)
         {
-            // Elegimos un carril (0, 1 o 2) que quedará LIBRE de obstáculos en esta fila
-            int safeLane = Random.Range(0, lanes.Length);
+            float rowZ = spawnZ + offsetZ;
 
-            for (int lane = 0; lane < lanes.Length; lane++)
+            // Elegimos un carril seguro donde nunca habrá obstáculos (ahí pondremos peces)
+            int safeLaneIndex = Random.Range(0, lanes.Length);
+
+            for (int i = 0; i < lanes.Length; i++)
             {
-                if (lane == safeLane)
+                if (i == safeLaneIndex)
                 {
-                    // En el carril libre, hay un 70% de probabilidad de poner una fila de 3 peces
-                    if (fishPrefab != null && Random.value < 0.7f)
+                    // En el carril libre colocamos una fila de 3 peces de una especie elegida al azar
+                    if (fishPrefabs != null && fishPrefabs.Length > 0)
                     {
-                        for (int i = -1; i <= 1; i++)
+                        GameObject chosenFish = fishPrefabs[Random.Range(0, fishPrefabs.Length)];
+                        for (int f = 0; f < 3; f++)
                         {
-                            GameObject fish = Instantiate(fishPrefab, tile.transform);
-                            fish.transform.localPosition = new Vector3(lanes[lane], 1f, zPos + (i * 2.5f));
+                            Vector3 fishPos = new Vector3(lanes[i], 0.8f, rowZ + (f * 2.2f));
+                            GameObject fish = Instantiate(chosenFish, fishPos, Quaternion.identity);
+                            fish.transform.SetParent(track.transform);
                         }
                     }
                 }
                 else
                 {
-                    // En los otros dos carriles, hay un 65% de probabilidad de poner un obstáculo
-                    if (obstaclePrefab != null && Random.value < 0.65f)
+                    // En los otros dos carriles, 70% de probabilidad de poner un obstáculo al azar
+                    if (obstaclePrefabs != null && obstaclePrefabs.Length > 0 && Random.value < 0.7f)
                     {
-                        GameObject obs = Instantiate(obstaclePrefab, tile.transform);
-                        obs.transform.localPosition = new Vector3(lanes[lane], 1.25f, zPos);
+                        GameObject chosenObstacle = obstaclePrefabs[Random.Range(0, obstaclePrefabs.Length)];
+                        Vector3 obsPos = new Vector3(lanes[i], 0f, rowZ);
+                        GameObject obs = Instantiate(chosenObstacle, obsPos, Quaternion.identity);
+                        obs.transform.SetParent(track.transform);
                     }
                 }
             }
         }
     }
 
-    void DeleteTile()
+    void DeleteOldTrack()
     {
-        Destroy(activeTiles[0]);
-        activeTiles.RemoveAt(0);
+        Destroy(activeTracks[0]);
+        activeTracks.RemoveAt(0);
     }
 }
