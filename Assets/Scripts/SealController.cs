@@ -21,8 +21,9 @@ public class SealController : MonoBehaviour
 
     void Update()
     {
-        // Si la partida ha terminado, ignoramos el teclado
-        if (GameManager.instance != null && GameManager.instance.isGameOver) return;
+        // Si la partida NO ha empezado todavía o ya terminó, ignoramos el teclado
+        if (GameManager.instance != null && (!GameManager.instance.hasStarted || GameManager.instance.isGameOver))
+            return;
 
         horizontalInput = 0f;
         if (Keyboard.current != null)
@@ -45,8 +46,8 @@ public class SealController : MonoBehaviour
 
     void FixedUpdate()
     {
-        // Si la partida ha terminado, frenamos la foca en seco y salimos
-        if (GameManager.instance != null && GameManager.instance.isGameOver)
+        // Si la partida NO ha empezado todavía o ya terminó, mantenemos la foca quieta
+        if (GameManager.instance != null && (!GameManager.instance.hasStarted || GameManager.instance.isGameOver))
         {
             rb.linearVelocity = Vector3.zero;
             return;
@@ -67,10 +68,8 @@ public class SealController : MonoBehaviour
         return Physics.Raycast(transform.position, Vector3.down, 0.65f);
     }
 
-    // Se ejecuta automáticamente cuando la foca choca físicamente contra algo sólido
     void OnCollisionEnter(Collision collision)
     {
-        // Si chocamos contra un objeto con la etiqueta "Obstacle", fin de la partida
         if (collision.gameObject.CompareTag("Obstacle"))
         {
             if (GameManager.instance != null)
