@@ -11,7 +11,6 @@ GameObject:
   - component: {fileID: 1220092002589632902}
   - component: {fileID: 3928156267809912640}
   - component: {fileID: 5772020175490841624}
-  - component: {fileID: 1064992211080677610}
   m_Layer: 0
   m_Name: Obstaculo_Tronco
   m_TagString: Obstacle
@@ -92,27 +91,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &1064992211080677610
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8543601766316082276}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.85, y: 0.19255368, z: 0.26036656}
-  m_Center: {x: 0, y: 0.08681967, z: -0.0022334033}
 --- !u!1001 &3284280230634019799
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -165,11 +143,45 @@ PrefabInstance:
       propertyPath: m_Name
       value: log
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: c410148a6198e5180bb16a4bdf1ee974, type: 3}
+      propertyPath: m_TagString
+      value: Obstacle
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c410148a6198e5180bb16a4bdf1ee974, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8341130881613470649}
   m_SourcePrefab: {fileID: 100100000, guid: c410148a6198e5180bb16a4bdf1ee974, type: 3}
+--- !u!1 &2401952050436531846 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: c410148a6198e5180bb16a4bdf1ee974, type: 3}
+  m_PrefabInstance: {fileID: 3284280230634019799}
+  m_PrefabAsset: {fileID: 0}
+--- !u!64 &8341130881613470649
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2401952050436531846}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 7998806513205308417, guid: c410148a6198e5180bb16a4bdf1ee974, type: 3}
 --- !u!4 &3035041343257328700 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: c410148a6198e5180bb16a4bdf1ee974, type: 3}

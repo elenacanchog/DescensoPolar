@@ -11,7 +11,6 @@ GameObject:
   - component: {fileID: 1220092002589632902}
   - component: {fileID: 3928156267809912640}
   - component: {fileID: 5772020175490841624}
-  - component: {fileID: 1064992211080677610}
   m_Layer: 0
   m_Name: Obstaculo_Pino
   m_TagString: Obstacle
@@ -92,27 +91,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!65 &1064992211080677610
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8543601766316082276}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.9, y: 1.5847256, z: 0.561517}
-  m_Center: {x: 0, y: 0.78467155, z: 0.003832221}
 --- !u!1001 &3973688490934008718
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -165,13 +143,47 @@ PrefabInstance:
       propertyPath: m_Name
       value: tree_pineDefaultA
       objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: fdba1b6f323ef3143a35c741cfd832d6, type: 3}
+      propertyPath: m_TagString
+      value: Obstacle
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: fdba1b6f323ef3143a35c741cfd832d6, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2944089349290374804}
   m_SourcePrefab: {fileID: 100100000, guid: fdba1b6f323ef3143a35c741cfd832d6, type: 3}
 --- !u!4 &3508262175683681381 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: fdba1b6f323ef3143a35c741cfd832d6, type: 3}
   m_PrefabInstance: {fileID: 3973688490934008718}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &4315584723362563807 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: fdba1b6f323ef3143a35c741cfd832d6, type: 3}
+  m_PrefabInstance: {fileID: 3973688490934008718}
+  m_PrefabAsset: {fileID: 0}
+--- !u!64 &2944089349290374804
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4315584723362563807}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 1633998200799585996, guid: fdba1b6f323ef3143a35c741cfd832d6, type: 3}
