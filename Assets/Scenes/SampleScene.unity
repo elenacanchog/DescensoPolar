@@ -1752,7 +1752,7 @@ MonoBehaviour:
   maxForwardSpeed: 24
   acceleration: 0.25
   sideSpeed: 10
-  maxX: 6
+  trackEdgeX: 6.8
   jumpForce: 7
   currentForwardSpeed: 0
 --- !u!1 &1656648386
