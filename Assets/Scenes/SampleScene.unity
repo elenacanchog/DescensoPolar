@@ -15,18 +15,18 @@ RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
   m_Fog: 1
-  m_FogColor: {r: 0.7254902, g: 0.88235295, b: 0.98039216, a: 1}
+  m_FogColor: {r: 0.8039216, g: 0.87058824, b: 0.9254902, a: 1}
   m_FogMode: 1
   m_FogDensity: 0.01
-  m_LinearFogStart: 60
-  m_LinearFogEnd: 155
+  m_LinearFogStart: 55
+  m_LinearFogEnd: 180
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
   m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 9dc19d6ee654260eeb5e73d9cce61813, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -2195,9 +2195,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 37f86fb6831df12aa85b64553aab5ad3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SealSnowTrail
-  trailWidth: 0.68
+  furrowHalfWidth: 0.62
+  ridgeHeight: 0.075
   trailDuration: 1.6
-  groundHeight: 0.02
+  minSegmentDistance: 0.22
+  maxGroundDistance: 0.85
 --- !u!96 &1945103113
 TrailRenderer:
   serializedVersion: 4
