@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -29,6 +30,8 @@ public class SealController : MonoBehaviour
     [Header("Estado en Partida (Solo lectura)")]
     [SerializeField] private float currentForwardSpeed;
 
+    public float CurrentForwardSpeed => currentForwardSpeed;
+
     private Rigidbody rb;
     private float horizontalInput;
     private float lastTrackGroundY;
@@ -55,15 +58,30 @@ public class SealController : MonoBehaviour
     private Quaternion sinkStartRot;
     private Quaternion sinkTargetRot;
 
+    // Variables internas para cuando la aplasta la bola de nieve
+    private bool isSquashed = false;
+    private float squashTimer = 0f;
+    private float squashDuration = 1.25f;
+    private Vector3 squashStartPos;
+    private Vector3 squashStartScale;
+    private float squashSideSign = 1f;
+    private Transform snowPileTransform;
+
     void Start()
     {
         rb = GetComponent<Rigidbody>();
         rb.isKinematic = false;
         isSinking = false;
+        isSquashed = false;
         currentForwardSpeed = forwardSpeed;
         lastTrackGroundY = transform.position.y;
 
-        // Buscamos automáticamente el modelo hijo "Seal" si no se asignó a mano
+        if (snowPileTransform != null)
+        {
+            Destroy(snowPileTransform.gameObject);
+            snowPileTransform = null;
+        }
+
         if (sealVisual == null)
         {
             Transform found = transform.Find("Seal");
@@ -80,21 +98,24 @@ public class SealController : MonoBehaviour
 
     void Update()
     {
-        // Si ya está hundiéndose en la nieve, ejecutamos la animación hasta el Game Over
+        if (isSquashed)
+        {
+            UpdateSquashAnimation();
+            return;
+        }
+
         if (isSinking)
         {
             UpdateSinkingAnimation();
             return;
         }
 
-        // Si la partida NO ha empezado todavía o ya terminó, ignoramos teclado y no aceleramos
         if (GameManager.instance != null && (!GameManager.instance.hasStarted || GameManager.instance.isGameOver))
         {
             AnimateSealIdle();
             return;
         }
 
-        // Aumentamos la velocidad poco a poco cada segundo hasta el tope máximo
         if (currentForwardSpeed < maxForwardSpeed)
         {
             currentForwardSpeed += acceleration * Time.deltaTime;
@@ -103,13 +124,11 @@ public class SealController : MonoBehaviour
 
         bool grounded = IsGrounded();
 
-        // Guardamos la altura de referencia del carril mientras estemos dentro de pista y en el suelo
         if (grounded && Mathf.Abs(transform.position.x) <= trackEdgeX)
         {
             lastTrackGroundY = transform.position.y;
         }
 
-        // Detectar el instante en que aterriza tras un salto para hacer un rebote suave
         if (grounded && !wasGrounded)
         {
             landingSquash = 1f;
@@ -119,7 +138,6 @@ public class SealController : MonoBehaviour
         horizontalInput = 0f;
         if (Keyboard.current != null)
         {
-            // Solo permitimos dirigir mientras no hayamos salido ya por fuera del carril
             if (Mathf.Abs(transform.position.x) <= trackEdgeX)
             {
                 if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
@@ -143,9 +161,8 @@ public class SealController : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (isSinking) return;
+        if (isSinking || isSquashed) return;
 
-        // Si la partida NO ha empezado todavía o ya terminó, mantenemos la foca quieta
         if (GameManager.instance != null && (!GameManager.instance.hasStarted || GameManager.instance.isGameOver))
         {
             if (!rb.isKinematic)
@@ -155,7 +172,6 @@ public class SealController : MonoBehaviour
             return;
         }
 
-        // Aumentamos ligeramente el giro lateral conforme sube la velocidad para mantener buen control
         float extraSpeed = currentForwardSpeed - forwardSpeed;
         float currentSideSpeed = sideSpeed + (extraSpeed * 0.4f);
 
@@ -164,10 +180,8 @@ public class SealController : MonoBehaviour
         velocity.x = horizontalInput * currentSideSpeed;
         rb.linearVelocity = velocity;
 
-        // Comprobamos si la foca se ha salido del carril hacia los montículos laterales
         if (Mathf.Abs(transform.position.x) > trackEdgeX)
         {
-            // Si salió saltando, esperamos a que descienda hasta tocar la altura de la nieve lateral
             float snowBankSurfaceY = lastTrackGroundY + sideBankHeightOffset;
             bool stillInMidAir = transform.position.y > snowBankSurfaceY;
 
@@ -182,7 +196,6 @@ public class SealController : MonoBehaviour
     {
         if (sealVisual == null) return;
 
-        // Respiración suave mientras espera en el menú inicial
         float breath = Mathf.Sin(Time.time * 2.5f) * 0.02f;
         sealVisual.localPosition = visualBaseLocalPos + new Vector3(0f, breath * 0.5f, 0f);
         sealVisual.localRotation = visualBaseLocalRot;
@@ -197,11 +210,9 @@ public class SealController : MonoBehaviour
     {
         if (sealVisual == null) return;
 
-        // 1. Inclinación lateral (banking) y giro de hocico al moverse a los lados
         float targetBank = -horizontalInput * turnBankAngle;
         float targetYaw = horizontalInput * turnYawAngle;
 
-        // 2. Cabeceo (pitch) según si sube o baja en un salto
         float verticalVel = rb.linearVelocity.y;
         float targetPitch = 0f;
         if (!grounded)
@@ -213,7 +224,6 @@ public class SealController : MonoBehaviour
         currentYaw = Mathf.Lerp(currentYaw, targetYaw, Time.deltaTime * 10f);
         currentPitch = Mathf.Lerp(currentPitch, targetPitch, Time.deltaTime * 8f);
 
-        // 3. Balanceo rítmico de deslizamiento cuando toca la nieve
         float wobbleRoll = 0f;
         float wobbleYaw = 0f;
         float wobbleBounceY = 0f;
@@ -227,12 +237,10 @@ public class SealController : MonoBehaviour
             wobbleBounceY = Mathf.Abs(Mathf.Sin(wobbleTimer)) * 0.025f;
         }
 
-        // Multiplicamos por la izquierda sobre visualBaseLocalRot para no invertir los ejes por el X=180
         Quaternion animDeltaRot = Quaternion.Euler(currentPitch, currentYaw + wobbleYaw, currentBank + wobbleRoll);
         sealVisual.localRotation = animDeltaRot * visualBaseLocalRot;
         sealVisual.localPosition = visualBaseLocalPos + new Vector3(0f, wobbleBounceY, 0f);
 
-        // 4. Estiramiento en salto y amortiguamiento suave al aterrizar
         landingSquash = Mathf.MoveTowards(landingSquash, 0f, Time.deltaTime * 4.5f);
         float airStretch = grounded ? 0f : Mathf.Clamp(Mathf.Abs(verticalVel) * 0.012f, 0f, 0.10f);
 
@@ -247,13 +255,209 @@ public class SealController : MonoBehaviour
         );
     }
 
+    // Llamado por la bola de nieve al alcanzar a la foca
+    public void SquashBySnowball(Material snowMaterial = null)
+    {
+        if (isSinking || isSquashed) return;
+
+        isSquashed = true;
+        squashTimer = 0f;
+        squashSideSign = (transform.position.x >= 0f) ? -1f : 1f;
+
+        if (!rb.isKinematic)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+        rb.isKinematic = true;
+
+        squashStartPos = transform.position;
+        if (sealVisual != null)
+        {
+            sealVisual.localPosition = visualBaseLocalPos;
+            sealVisual.localRotation = visualBaseLocalRot;
+            squashStartScale = visualBaseLocalScale;
+        }
+
+        CreateSnowCoverMound(snowMaterial);
+        SpawnSnowImpactSplash(36, 0.75f);
+    }
+
+    void UpdateSquashAnimation()
+    {
+        squashTimer += Time.deltaTime;
+        float t = Mathf.Clamp01(squashTimer / squashDuration);
+
+        // Fase 1 (0% a 30%): el golpe la empuja hacia delante y la deja tumbada en diagonal sobre la pista
+        float impactPhase = Mathf.Clamp01(t / 0.30f);
+        float impactEase = 1f - Mathf.Pow(1f - impactPhase, 3f);
+
+        float forwardSlide = Mathf.Lerp(0f, 1.55f, impactEase);
+        float sidePush = Mathf.Lerp(0f, squashSideSign * 0.25f, impactEase);
+        float groundY = Mathf.Lerp(squashStartPos.y, lastTrackGroundY - 0.03f, impactEase);
+
+        transform.position = new Vector3(
+            squashStartPos.x + sidePush,
+            groundY,
+            squashStartPos.z + forwardSlide
+        );
+
+        if (sealVisual != null)
+        {
+            // Se gira 38 grados hacia un lado y se ladea 20 grados para que se vea su cabeza, ojos y aletas
+            float pitchDown = Mathf.Lerp(0f, 12f, impactEase);
+            float yawTurn = Mathf.Lerp(0f, squashSideSign * 38f, impactEase);
+            float rollTilt = Mathf.Lerp(0f, -squashSideSign * 20f, impactEase);
+            sealVisual.localRotation = Quaternion.Euler(pitchDown, yawTurn, rollTilt) * visualBaseLocalRot;
+
+            // Aplastamiento moderado: conserva su silueta de foca pero claramente chafada contra el suelo
+            float flatX = Mathf.Lerp(1f, 1.26f, impactEase);
+            float flatY = Mathf.Lerp(1f, 0.48f, impactEase);
+            float flatZ = Mathf.Lerp(1f, 1.14f, impactEase);
+
+            sealVisual.localScale = new Vector3(
+                squashStartScale.x * flatX,
+                squashStartScale.y * flatY,
+                squashStartScale.z * flatZ
+            );
+        }
+
+        // El montículo de nieve queda depositado encima de su lomo al pasar la bola
+        if (snowPileTransform != null)
+        {
+            float pileGrow = Mathf.Clamp01((t - 0.05f) / 0.22f);
+            float pileEase = 1f - Mathf.Pow(1f - pileGrow, 2f);
+            snowPileTransform.localScale = Vector3.one * pileEase;
+        }
+
+        if (t >= 1f)
+        {
+            isSquashed = false;
+            if (GameManager.instance != null)
+            {
+                GameManager.instance.TriggerGameOver();
+            }
+        }
+    }
+
+    void CreateSnowCoverMound(Material snowMaterial)
+    {
+        if (snowMaterial == null)
+        {
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (litShader == null) litShader = Shader.Find("Standard");
+            snowMaterial = new Material(litShader);
+            snowMaterial.color = new Color(0.95f, 0.98f, 1f, 1f);
+            if (snowMaterial.HasProperty("_BaseColor"))
+            {
+                snowMaterial.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1f, 1f));
+            }
+        }
+
+        GameObject pileObj = new GameObject("MonticuloNieveEncima");
+        pileObj.transform.SetParent(transform, false);
+        pileObj.transform.localPosition = new Vector3(0f, 0.16f, -0.05f);
+        pileObj.transform.localRotation = Quaternion.Euler(0f, squashSideSign * 38f, 0f);
+        pileObj.transform.localScale = Vector3.zero;
+        snowPileTransform = pileObj.transform;
+
+        MeshFilter mf = pileObj.AddComponent<MeshFilter>();
+        MeshRenderer mr = pileObj.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = snowMaterial;
+        mf.sharedMesh = BuildSnowBlanketMesh(0.68f, 0.36f, 0.72f);
+
+        // Terrones de nieve irregulares alrededor del cuerpo sobre la pista
+        Vector3[] clumpOffsets = new Vector3[]
+        {
+            new Vector3(-0.72f, -0.06f,  0.18f),
+            new Vector3( 0.74f, -0.06f, -0.12f),
+            new Vector3(-0.42f, -0.05f, -0.64f),
+            new Vector3( 0.48f, -0.06f,  0.58f),
+            new Vector3( 0.08f, -0.04f, -0.74f)
+        };
+        float[] clumpRadii = new float[] { 0.24f, 0.26f, 0.21f, 0.22f, 0.20f };
+
+        for (int i = 0; i < clumpOffsets.Length; i++)
+        {
+            GameObject clump = new GameObject("TerronNieve_" + i);
+            clump.transform.SetParent(pileObj.transform, false);
+            clump.transform.localPosition = clumpOffsets[i];
+            MeshFilter cmf = clump.AddComponent<MeshFilter>();
+            MeshRenderer cmr = clump.AddComponent<MeshRenderer>();
+            cmr.sharedMaterial = snowMaterial;
+            cmf.sharedMesh = BuildSnowBlanketMesh(clumpRadii[i], clumpRadii[i] * 0.7f, clumpRadii[i]);
+        }
+    }
+
+    Mesh BuildSnowBlanketMesh(float radiusX, float heightY, float radiusZ)
+    {
+        Mesh mesh = new Mesh();
+        int rings = 10;
+        int sectors = 24;
+
+        List<Vector3> vertices = new List<Vector3>();
+        List<Vector2> uvs = new List<Vector2>();
+        List<int> triangles = new List<int>();
+
+        for (int r = 0; r <= rings; r++)
+        {
+            float v = (float)r / rings;
+            float phi = v * (Mathf.PI * 0.52f);
+            float sinPhi = Mathf.Sin(phi);
+            float cosPhi = Mathf.Cos(phi);
+
+            for (int s = 0; s <= sectors; s++)
+            {
+                float u = (float)s / sectors;
+                float theta = u * Mathf.PI * 2f;
+
+                float lump = 1f
+                    + Mathf.Sin(theta * 3f + v * 4f) * 0.14f
+                    + Mathf.Cos(theta * 5f - v * 3f) * 0.08f;
+
+                float x = Mathf.Cos(theta) * sinPhi * radiusX * lump;
+                float z = Mathf.Sin(theta) * sinPhi * radiusZ * lump;
+                float y = cosPhi * heightY * (0.9f + 0.2f * Mathf.Sin(theta * 4f));
+
+                vertices.Add(new Vector3(x, y, z));
+                uvs.Add(new Vector2(u * 2f, v * 2f));
+            }
+        }
+
+        int cols = sectors + 1;
+        for (int r = 0; r < rings; r++)
+        {
+            for (int s = 0; s < sectors; s++)
+            {
+                int a = r * cols + s;
+                int b = a + 1;
+                int c = (r + 1) * cols + s;
+                int d = c + 1;
+
+                triangles.Add(a);
+                triangles.Add(b);
+                triangles.Add(c);
+
+                triangles.Add(b);
+                triangles.Add(d);
+                triangles.Add(c);
+            }
+        }
+
+        mesh.SetVertices(vertices);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
     void StartSinking()
     {
         isSinking = true;
         sinkTimer = 0f;
-        sinkSide = Mathf.Sign(transform.position.x); // -1 izquierda, +1 derecha
+        sinkSide = Mathf.Sign(transform.position.x);
 
-        // Devolvemos el modelo hijo a su postura neutra para que no sume rotaciones raras al clavarse
         if (sealVisual != null)
         {
             sealVisual.localPosition = visualBaseLocalPos;
@@ -261,7 +465,6 @@ public class SealController : MonoBehaviour
             sealVisual.localScale = visualBaseLocalScale;
         }
 
-        // Frenamos el cuerpo antes de desactivar el empuje físico
         if (!rb.isKinematic)
         {
             rb.linearVelocity = Vector3.zero;
@@ -277,18 +480,15 @@ public class SealController : MonoBehaviour
         );
 
         sinkStartRot = transform.rotation;
-        // Inclina el hocico hacia abajo (+38°) y ladea el cuerpo hacia el montículo
         sinkTargetRot = Quaternion.Euler(38f, sinkSide * 22f, -sinkSide * 28f);
 
-        SpawnSnowImpactSplash();
+        SpawnSnowImpactSplash(18, 0.35f);
     }
 
     void UpdateSinkingAnimation()
     {
         sinkTimer += Time.deltaTime;
         float t = Mathf.Clamp01(sinkTimer / sinkDuration);
-
-        // Movimiento suave sin tirón inicial para que se aprecie cómo se clava de hocico
         float smoothT = Mathf.SmoothStep(0f, 1f, t);
 
         transform.position = Vector3.Lerp(sinkStartPos, sinkTargetPos, smoothT);
@@ -304,33 +504,31 @@ public class SealController : MonoBehaviour
         }
     }
 
-    // Genera una pequeña salpicadura de nieve al clavarse en el montículo lateral
-    void SpawnSnowImpactSplash()
+    void SpawnSnowImpactSplash(int particleCount, float radius)
     {
         GameObject splashObj = new GameObject("SalpicaduraNieve");
-        splashObj.transform.position = transform.position + new Vector3(sinkSide * 0.2f, 0.15f, 0.3f);
+        splashObj.transform.position = transform.position + new Vector3(0f, 0.2f, 0.2f);
 
         ParticleSystem ps = splashObj.AddComponent<ParticleSystem>();
-        // Lo detenemos antes de configurarlo porque Unity lo arranca automáticamente al crearlo
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
 
         var main = ps.main;
         main.playOnAwake = false;
         main.loop = false;
-        main.duration = 0.5f;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.35f, 0.65f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(2.2f, 4.5f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.22f);
+        main.duration = 0.6f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.75f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(2.5f, 5.5f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.32f);
         main.startColor = new Color(0.95f, 0.98f, 1f, 1f);
         main.gravityModifier = 1.1f;
 
         var emission = ps.emission;
         emission.rateOverTime = 0f;
-        emission.SetBursts(new ParticleSystem.Burst[] { new ParticleSystem.Burst(0f, 18) });
+        emission.SetBursts(new ParticleSystem.Burst[] { new ParticleSystem.Burst(0f, (short)particleCount) });
 
         var shape = ps.shape;
         shape.shapeType = ParticleSystemShapeType.Hemisphere;
-        shape.radius = 0.35f;
+        shape.radius = radius;
 
         var sizeOverLifetime = ps.sizeOverLifetime;
         sizeOverLifetime.enabled = true;
@@ -339,7 +537,6 @@ public class SealController : MonoBehaviour
         curve.AddKey(1f, 0f);
         sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, curve);
 
-        // Usamos malla esférica 3D iluminada para que se integre con la luz de la escena
         GameObject tempSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         Mesh sphereMesh = tempSphere.GetComponent<MeshFilter>().sharedMesh;
         Destroy(tempSphere);
@@ -356,7 +553,7 @@ public class SealController : MonoBehaviour
         renderer.material = snowMat;
 
         ps.Play();
-        Destroy(splashObj, 1.2f);
+        Destroy(splashObj, 1.3f);
     }
 
     public bool IsGrounded()
@@ -366,7 +563,7 @@ public class SealController : MonoBehaviour
 
     void OnCollisionEnter(Collision collision)
     {
-        if (isSinking) return;
+        if (isSinking || isSquashed) return;
 
         if (collision.gameObject.CompareTag("Obstacle"))
         {
