@@ -58,6 +58,12 @@ public class SealController : MonoBehaviour
     private Quaternion sinkStartRot;
     private Quaternion sinkTargetRot;
 
+    // Variables internas para el saltito al pulsar Jugar
+    private bool isIntroHopping = false;
+    private float introHopTimer = 0f;
+    private float introHopDuration = 0.9f;
+    private Vector3 introHopStartPos;
+
     // Variables internas para cuando la aplasta la bola de nieve
     private bool isSquashed = false;
     private float squashTimer = 0f;
@@ -75,6 +81,8 @@ public class SealController : MonoBehaviour
         isSquashed = false;
         currentForwardSpeed = forwardSpeed;
         lastTrackGroundY = transform.position.y;
+
+        ApplyGameSettings();
 
         if (snowPileTransform != null)
         {
@@ -112,6 +120,27 @@ public class SealController : MonoBehaviour
 
         if (GameManager.instance != null && (!GameManager.instance.hasStarted || GameManager.instance.isGameOver))
         {
+            if (isIntroHopping)
+            {
+                introHopTimer += Time.deltaTime;
+                float t = Mathf.Clamp01(introHopTimer / introHopDuration);
+                float hopY = Mathf.Sin(t * Mathf.PI) * 0.42f;
+                transform.position = introHopStartPos + new Vector3(0f, hopY, 0f);
+
+                if (sealVisual != null)
+                {
+                    float wiggle = Mathf.Sin(t * Mathf.PI * 2f) * 14f;
+                    sealVisual.localRotation = Quaternion.Euler(-hopY * 32f, 0f, wiggle) * visualBaseLocalRot;
+                }
+
+                if (t >= 1f)
+                {
+                    isIntroHopping = false;
+                    transform.position = introHopStartPos;
+                }
+                return;
+            }
+
             AnimateSealIdle();
             return;
         }
@@ -572,5 +601,21 @@ public class SealController : MonoBehaviour
                 GameManager.instance.TriggerGameOver();
             }
         }
+    }
+
+    public void ApplyGameSettings()
+    {
+        forwardSpeed = GameSettings.GetActiveInitialSpeed();
+        maxForwardSpeed = GameSettings.GetActiveMaxSpeed();
+        acceleration = GameSettings.GetActiveAcceleration();
+        currentForwardSpeed = forwardSpeed;
+    }
+
+    public void PlayIntroHop(float duration)
+    {
+        isIntroHopping = true;
+        introHopTimer = 0f;
+        introHopDuration = duration;
+        introHopStartPos = transform.position;
     }
 }

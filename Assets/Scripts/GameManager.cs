@@ -1,77 +1,88 @@
 using UnityEngine;
-using TMPro;
 using UnityEngine.SceneManagement;
 
 public class GameManager : MonoBehaviour
 {
     public static GameManager instance;
 
-    // Esta variable "static" sobrevive cuando se recarga la escena al pulsar Reintentar
     private static bool isRestarting = false;
 
     [Header("Referencias de Juego")]
     public Transform playerTransform;
 
-    [Header("Interfaz (UI)")]
-    public TextMeshProUGUI distanceText;
-    public TextMeshProUGUI fishText;
-    public GameObject startPanel;
-    public GameObject gameOverPanel;
-    public TextMeshProUGUI summaryText;
-
     [Header("Estado de Partida")]
     public bool hasStarted = false;
     public bool isGameOver = false;
+    public bool isTransitioning = false;
     public int fishCount = 0;
     public float distance = 0f;
 
     private float startZ;
+    private ArcticUIBuilder uiBuilder;
 
     void Awake()
     {
         instance = this;
+        GameSettings.EnsureLoaded();
     }
 
     void Start()
     {
+        uiBuilder = FindAnyObjectByType<ArcticUIBuilder>();
+
+        if (playerTransform == null)
+        {
+            SealController seal = FindAnyObjectByType<SealController>();
+            if (seal != null) playerTransform = seal.transform;
+        }
+
         if (playerTransform != null)
         {
             startZ = playerTransform.position.z;
         }
 
-        if (gameOverPanel != null) gameOverPanel.SetActive(false);
+        ApplySettingsToScene();
 
-        // Si venimos de pulsar "Reintentar", arrancamos la partida directamente
+        CameraFollow cam = FindAnyObjectByType<CameraFollow>();
+
         if (isRestarting)
         {
             isRestarting = false;
-            StartGame();
+            if (cam != null) cam.SnapToGameplay();
+            BeginRunImmediately();
         }
         else
         {
-            // Si es la primera vez que abrimos el juego, mostramos el menú inicial
-            if (startPanel != null) startPanel.SetActive(true);
+            hasStarted = false;
+            isGameOver = false;
+            isTransitioning = false;
+            if (cam != null) cam.EnterMenuShowcase();
+            if (uiBuilder != null) uiBuilder.ShowStartScreen();
         }
-
-        UpdateHUD();
     }
 
     void Update()
     {
         if (hasStarted && !isGameOver && playerTransform != null)
         {
-            distance = playerTransform.position.z - startZ;
-            UpdateHUD();
+            distance = Mathf.Max(0f, playerTransform.position.z - startZ);
+            if (uiBuilder != null)
+            {
+                uiBuilder.UpdateHUD(Mathf.FloorToInt(distance), fishCount);
+            }
         }
     }
 
-    void UpdateHUD()
+    public void ApplySettingsToScene()
     {
-        if (distanceText != null)
-            distanceText.text = Mathf.FloorToInt(distance) + " m";
+        SealController seal = FindAnyObjectByType<SealController>();
+        if (seal != null) seal.ApplyGameSettings();
 
-        if (fishText != null)
-            fishText.text = "Peces: " + fishCount;
+        TrackGenerator trackGen = FindAnyObjectByType<TrackGenerator>();
+        if (trackGen != null) trackGen.ApplyGameSettings();
+
+        SnowballPursuit snowball = FindAnyObjectByType<SnowballPursuit>();
+        if (snowball != null) snowball.ApplyGameSettings();
     }
 
     public void AddFish()
@@ -79,15 +90,54 @@ public class GameManager : MonoBehaviour
         if (!hasStarted || isGameOver) return;
 
         fishCount++;
-        UpdateHUD();
+        if (uiBuilder != null)
+        {
+            uiBuilder.UpdateHUD(Mathf.FloorToInt(distance), fishCount);
+        }
     }
 
+    // Llamado al pulsar "JUGAR" en la pantalla de inicio: lanza la transición de cámara
     public void StartGame()
     {
-        hasStarted = true;
-        if (startPanel != null)
+        if (hasStarted || isTransitioning) return;
+
+        ApplySettingsToScene();
+        isTransitioning = true;
+
+        if (uiBuilder != null)
         {
-            startPanel.SetActive(false);
+            uiBuilder.HideAllScreens();
+        }
+
+        float transitionTime = 0.9f;
+
+        SealController seal = FindAnyObjectByType<SealController>();
+        if (seal != null)
+        {
+            seal.PlayIntroHop(transitionTime);
+        }
+
+        CameraFollow cam = FindAnyObjectByType<CameraFollow>();
+        if (cam != null)
+        {
+            cam.StartTransitionToGameplay(transitionTime, BeginRunImmediately);
+        }
+        else
+        {
+            BeginRunImmediately();
+        }
+    }
+
+    void BeginRunImmediately()
+    {
+        isTransitioning = false;
+        hasStarted = true;
+        isGameOver = false;
+
+        if (uiBuilder != null)
+        {
+            uiBuilder.ShowGameplayHUD();
+            uiBuilder.UpdateHUD(0, 0);
         }
     }
 
@@ -98,31 +148,31 @@ public class GameManager : MonoBehaviour
         isGameOver = true;
         int finalDistance = Mathf.FloorToInt(distance);
 
-        int bestDistance = PlayerPrefs.GetInt("BestDistance", 0);
-        if (finalDistance > bestDistance)
+        DifficultyMode mode = GameSettings.CurrentMode;
+        bool isNewRecord = false;
+
+        if (mode != DifficultyMode.Personalizado)
         {
-            bestDistance = finalDistance;
-            PlayerPrefs.SetInt("BestDistance", bestDistance);
-            PlayerPrefs.Save();
+            isNewRecord = GameSettings.TryRegisterBestDistance(mode, finalDistance);
         }
 
-        if (gameOverPanel != null)
-        {
-            gameOverPanel.SetActive(true);
-        }
+        int bestDistance = GameSettings.GetBestDistance(mode);
 
-        if (summaryText != null)
+        if (uiBuilder != null)
         {
-            summaryText.text = "Distancia: " + finalDistance + " m\n" +
-                               "Peces recogidos: " + fishCount + "\n" +
-                               "Récord: " + bestDistance + " m";
+            uiBuilder.ShowGameOverScreen(finalDistance, fishCount, bestDistance, isNewRecord, mode);
         }
     }
 
     public void RestartGame()
     {
-        // Dejamos marcado que estamos reiniciando antes de recargar la escena
         isRestarting = true;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+
+    public void ReturnToMainMenu()
+    {
+        isRestarting = false;
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 }

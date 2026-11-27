@@ -6,6 +6,7 @@ public class SnowballPursuit : MonoBehaviour
     public float firstSpawnDelay = 7f;      // Segundos tras empezar hasta la primera bola
     public float minSpawnInterval = 11f;    // Tiempo mínimo entre bolas
     public float maxSpawnInterval = 17f;    // Tiempo máximo entre bolas
+    public bool snowballEnabled = true;
 
     [Header("Aviso y Velocidad")]
     public float warningDuration = 1.8f;    // Segundos de aviso antes de entrar en pantalla
@@ -40,7 +41,7 @@ public class SnowballPursuit : MonoBehaviour
         sphereCollider = GetComponent<SphereCollider>();
         snowballMesh = GetComponent<SnowballMesh>();
 
-        EnterWaitingState(firstSpawnDelay);
+        ApplyGameSettings();
     }
 
     void OnDestroy()
@@ -72,6 +73,7 @@ public class SnowballPursuit : MonoBehaviour
 
         if (currentState == State.Waiting)
         {
+            if (!snowballEnabled) return;
             stateTimer -= Time.deltaTime;
             if (stateTimer <= 0f)
             {
@@ -395,5 +397,24 @@ public class SnowballPursuit : MonoBehaviour
 
         ps.Play();
         Destroy(burstObj, 1.5f);
+    }
+
+    public void ApplyGameSettings()
+    {
+        snowballEnabled = GameSettings.GetActiveSnowballEnabled();
+        float interval = GameSettings.GetActiveSnowballInterval();
+        minSpawnInterval = Mathf.Max(3f, interval * 0.85f);
+        maxSpawnInterval = interval * 1.15f;
+        firstSpawnDelay = Mathf.Min(7f, interval * 0.5f);
+        extraSpeedOverSeal = GameSettings.GetActiveSnowballExtraSpeed();
+
+        if (!snowballEnabled)
+        {
+            EnterWaitingState(999f);
+        }
+        else if (currentState == State.Waiting)
+        {
+            EnterWaitingState(firstSpawnDelay);
+        }
     }
 }
