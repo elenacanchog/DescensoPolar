@@ -13,15 +13,38 @@ public class SealController : MonoBehaviour
     [Header("Salto")]
     public float jumpForce = 7f;
 
+    [Header("Animaciones de la Foca")]
+    public Transform sealVisual;            // Se rellena solo buscando al hijo "Seal"
+    public float turnBankAngle = 22f;       // Inclinación lateral al girar
+    public float turnYawAngle = 14f;        // Giro del hocico hacia izquierda/derecha
+    public float jumpPitchAngle = 26f;      // Inclinación arriba/abajo al saltar y caer
+    public float slideWobbleSpeed = 9f;     // Ritmo del balanceo al deslizarse
+    public float slideWobbleAngle = 4.5f;   // Amplitud del balanceo lateral en el suelo
+
     [Header("Animación al Salirse del Carril")]
     public float sinkDuration = 0.7f;       // Duración del hundimiento antes del Game Over
     public float sinkDepth = 0.45f;         // Cuánto se entierra la foca en la nieve
+    public float sideBankHeightOffset = 0.22f; // Altura extra de los montículos laterales
 
     [Header("Estado en Partida (Solo lectura)")]
     [SerializeField] private float currentForwardSpeed;
 
     private Rigidbody rb;
     private float horizontalInput;
+    private float lastTrackGroundY;
+    private bool wasGrounded = true;
+
+    // Postura original del modelo hijo "Seal" (para respetar su rotación X = 180 y escala 12)
+    private Vector3 visualBaseLocalPos;
+    private Quaternion visualBaseLocalRot;
+    private Vector3 visualBaseLocalScale;
+
+    // Variables suavizadas de animación
+    private float currentBank;
+    private float currentYaw;
+    private float currentPitch;
+    private float wobbleTimer;
+    private float landingSquash;
 
     // Variables internas para la animación de quedarse atascada en la nieve
     private bool isSinking = false;
@@ -38,6 +61,21 @@ public class SealController : MonoBehaviour
         rb.isKinematic = false;
         isSinking = false;
         currentForwardSpeed = forwardSpeed;
+        lastTrackGroundY = transform.position.y;
+
+        // Buscamos automáticamente el modelo hijo "Seal" si no se asignó a mano
+        if (sealVisual == null)
+        {
+            Transform found = transform.Find("Seal");
+            if (found != null) sealVisual = found;
+        }
+
+        if (sealVisual != null)
+        {
+            visualBaseLocalPos = sealVisual.localPosition;
+            visualBaseLocalRot = sealVisual.localRotation;
+            visualBaseLocalScale = sealVisual.localScale;
+        }
     }
 
     void Update()
@@ -51,7 +89,10 @@ public class SealController : MonoBehaviour
 
         // Si la partida NO ha empezado todavía o ya terminó, ignoramos teclado y no aceleramos
         if (GameManager.instance != null && (!GameManager.instance.hasStarted || GameManager.instance.isGameOver))
+        {
+            AnimateSealIdle();
             return;
+        }
 
         // Aumentamos la velocidad poco a poco cada segundo hasta el tope máximo
         if (currentForwardSpeed < maxForwardSpeed)
@@ -60,23 +101,44 @@ public class SealController : MonoBehaviour
             currentForwardSpeed = Mathf.Min(currentForwardSpeed, maxForwardSpeed);
         }
 
+        bool grounded = IsGrounded();
+
+        // Guardamos la altura de referencia del carril mientras estemos dentro de pista y en el suelo
+        if (grounded && Mathf.Abs(transform.position.x) <= trackEdgeX)
+        {
+            lastTrackGroundY = transform.position.y;
+        }
+
+        // Detectar el instante en que aterriza tras un salto para hacer un rebote suave
+        if (grounded && !wasGrounded)
+        {
+            landingSquash = 1f;
+        }
+        wasGrounded = grounded;
+
         horizontalInput = 0f;
         if (Keyboard.current != null)
         {
-            if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
+            // Solo permitimos dirigir mientras no hayamos salido ya por fuera del carril
+            if (Mathf.Abs(transform.position.x) <= trackEdgeX)
             {
-                horizontalInput = -1f;
-            }
-            else if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed)
-            {
-                horizontalInput = 1f;
-            }
+                if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
+                {
+                    horizontalInput = -1f;
+                }
+                else if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed)
+                {
+                    horizontalInput = 1f;
+                }
 
-            if (Keyboard.current.spaceKey.wasPressedThisFrame && IsGrounded())
-            {
-                rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+                if (Keyboard.current.spaceKey.wasPressedThisFrame && grounded)
+                {
+                    rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+                }
             }
         }
+
+        AnimateSealMovement(grounded);
     }
 
     void FixedUpdate()
@@ -102,11 +164,87 @@ public class SealController : MonoBehaviour
         velocity.x = horizontalInput * currentSideSpeed;
         rb.linearVelocity = velocity;
 
-        // Si la foca se sale del carril hacia la nieve profunda de los lados, empieza a hundirse
+        // Comprobamos si la foca se ha salido del carril hacia los montículos laterales
         if (Mathf.Abs(transform.position.x) > trackEdgeX)
         {
-            StartSinking();
+            // Si salió saltando, esperamos a que descienda hasta tocar la altura de la nieve lateral
+            float snowBankSurfaceY = lastTrackGroundY + sideBankHeightOffset;
+            bool stillInMidAir = transform.position.y > snowBankSurfaceY;
+
+            if (!stillInMidAir)
+            {
+                StartSinking();
+            }
         }
+    }
+
+    void AnimateSealIdle()
+    {
+        if (sealVisual == null) return;
+
+        // Respiración suave mientras espera en el menú inicial
+        float breath = Mathf.Sin(Time.time * 2.5f) * 0.02f;
+        sealVisual.localPosition = visualBaseLocalPos + new Vector3(0f, breath * 0.5f, 0f);
+        sealVisual.localRotation = visualBaseLocalRot;
+        sealVisual.localScale = new Vector3(
+            visualBaseLocalScale.x * (1f + breath),
+            visualBaseLocalScale.y * (1f - breath * 0.5f),
+            visualBaseLocalScale.z * (1f + breath)
+        );
+    }
+
+    void AnimateSealMovement(bool grounded)
+    {
+        if (sealVisual == null) return;
+
+        // 1. Inclinación lateral (banking) y giro de hocico al moverse a los lados
+        float targetBank = -horizontalInput * turnBankAngle;
+        float targetYaw = horizontalInput * turnYawAngle;
+
+        // 2. Cabeceo (pitch) según si sube o baja en un salto
+        float verticalVel = rb.linearVelocity.y;
+        float targetPitch = 0f;
+        if (!grounded)
+        {
+            targetPitch = Mathf.Clamp(-verticalVel * 3.5f, -jumpPitchAngle, jumpPitchAngle);
+        }
+
+        currentBank = Mathf.Lerp(currentBank, targetBank, Time.deltaTime * 10f);
+        currentYaw = Mathf.Lerp(currentYaw, targetYaw, Time.deltaTime * 10f);
+        currentPitch = Mathf.Lerp(currentPitch, targetPitch, Time.deltaTime * 8f);
+
+        // 3. Balanceo rítmico de deslizamiento cuando toca la nieve
+        float wobbleRoll = 0f;
+        float wobbleYaw = 0f;
+        float wobbleBounceY = 0f;
+
+        if (grounded)
+        {
+            float speedRatio = currentForwardSpeed / Mathf.Max(1f, forwardSpeed);
+            wobbleTimer += Time.deltaTime * slideWobbleSpeed * speedRatio;
+            wobbleRoll = Mathf.Sin(wobbleTimer) * slideWobbleAngle;
+            wobbleYaw = Mathf.Cos(wobbleTimer) * (slideWobbleAngle * 0.6f);
+            wobbleBounceY = Mathf.Abs(Mathf.Sin(wobbleTimer)) * 0.025f;
+        }
+
+        // Multiplicamos por la izquierda sobre visualBaseLocalRot para no invertir los ejes por el X=180
+        Quaternion animDeltaRot = Quaternion.Euler(currentPitch, currentYaw + wobbleYaw, currentBank + wobbleRoll);
+        sealVisual.localRotation = animDeltaRot * visualBaseLocalRot;
+        sealVisual.localPosition = visualBaseLocalPos + new Vector3(0f, wobbleBounceY, 0f);
+
+        // 4. Estiramiento en salto y amortiguamiento suave al aterrizar
+        landingSquash = Mathf.MoveTowards(landingSquash, 0f, Time.deltaTime * 4.5f);
+        float airStretch = grounded ? 0f : Mathf.Clamp(Mathf.Abs(verticalVel) * 0.012f, 0f, 0.10f);
+
+        float scaleX = 1f + (landingSquash * 0.14f) - (airStretch * 0.5f);
+        float scaleY = 1f - (landingSquash * 0.16f) + airStretch;
+        float scaleZ = 1f + (landingSquash * 0.10f) + (airStretch * 0.4f);
+
+        sealVisual.localScale = new Vector3(
+            visualBaseLocalScale.x * scaleX,
+            visualBaseLocalScale.y * scaleY,
+            visualBaseLocalScale.z * scaleZ
+        );
     }
 
     void StartSinking()
@@ -114,6 +252,14 @@ public class SealController : MonoBehaviour
         isSinking = true;
         sinkTimer = 0f;
         sinkSide = Mathf.Sign(transform.position.x); // -1 izquierda, +1 derecha
+
+        // Devolvemos el modelo hijo a su postura neutra para que no sume rotaciones raras al clavarse
+        if (sealVisual != null)
+        {
+            sealVisual.localPosition = visualBaseLocalPos;
+            sealVisual.localRotation = visualBaseLocalRot;
+            sealVisual.localScale = visualBaseLocalScale;
+        }
 
         // Frenamos el cuerpo antes de desactivar el empuje físico
         if (!rb.isKinematic)
