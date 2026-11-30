@@ -33,6 +33,8 @@ public class SnowballPursuit : MonoBehaviour
 
     private Texture2D warningBgTex;
     private GUIStyle warningStyle;
+    private Mesh cachedSphereMesh;
+    private Material cachedSnowParticleMat;
 
     void Start()
     {
@@ -49,6 +51,10 @@ public class SnowballPursuit : MonoBehaviour
         if (warningBgTex != null)
         {
             Destroy(warningBgTex);
+        }
+        if (cachedSnowParticleMat != null)
+        {
+            Destroy(cachedSnowParticleMat);
         }
     }
 
@@ -351,6 +357,37 @@ public class SnowballPursuit : MonoBehaviour
         SpawnSnowBurst(position, 42, radius * 1.15f, 4.2f, 0.09f, 0.20f);
     }
 
+    Material GetSnowParticleMaterial()
+    {
+        if (cachedSnowParticleMat != null) return cachedSnowParticleMat;
+
+        if (meshRenderer != null && meshRenderer.sharedMaterial != null)
+        {
+            cachedSnowParticleMat = new Material(meshRenderer.sharedMaterial);
+        }
+        else
+        {
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (litShader == null) litShader = Shader.Find("Sprites/Default");
+            if (litShader == null) litShader = Shader.Find("Standard");
+            if (litShader != null)
+            {
+                cachedSnowParticleMat = new Material(litShader);
+            }
+        }
+
+        if (cachedSnowParticleMat != null)
+        {
+            cachedSnowParticleMat.color = new Color(0.95f, 0.98f, 1f, 1f);
+            if (cachedSnowParticleMat.HasProperty("_BaseColor"))
+            {
+                cachedSnowParticleMat.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1f, 1f));
+            }
+        }
+
+        return cachedSnowParticleMat;
+    }
+
     void SpawnSnowBurst(Vector3 position, int count, float spreadRadius, float speed, float minSize, float maxSize)
     {
         GameObject burstObj = new GameObject("ExplosionNieveBola");
@@ -385,20 +422,22 @@ public class SnowballPursuit : MonoBehaviour
         curve.AddKey(1f, 0f);
         sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, curve);
 
-        GameObject tempSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Mesh sphereMesh = tempSphere.GetComponent<MeshFilter>().sharedMesh;
-        Destroy(tempSphere);
-
-        Shader litShader = Shader.Find("Universal Render Pipeline/Simple Lit");
-        if (litShader == null) litShader = Shader.Find("Standard");
-        Material snowMat = new Material(litShader);
-        snowMat.color = new Color(0.95f, 0.98f, 1f, 1f);
-        if (snowMat.HasProperty("_BaseColor")) snowMat.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1f, 1f));
+        if (cachedSphereMesh == null)
+        {
+            GameObject tempSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            cachedSphereMesh = tempSphere.GetComponent<MeshFilter>().sharedMesh;
+            Destroy(tempSphere);
+        }
 
         var renderer = burstObj.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Mesh;
-        renderer.mesh = sphereMesh;
-        renderer.material = snowMat;
+        renderer.mesh = cachedSphereMesh;
+
+        Material snowMat = GetSnowParticleMaterial();
+        if (snowMat != null)
+        {
+            renderer.sharedMaterial = snowMat;
+        }
 
         ps.Play();
         Destroy(burstObj, 1.5f);

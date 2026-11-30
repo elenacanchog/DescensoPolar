@@ -638,16 +638,23 @@ public class SealController : MonoBehaviour
         Mesh sphereMesh = tempSphere.GetComponent<MeshFilter>().sharedMesh;
         Destroy(tempSphere);
 
-        Shader litShader = Shader.Find("Universal Render Pipeline/Simple Lit");
+        Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+        if (litShader == null) litShader = Shader.Find("Sprites/Default");
         if (litShader == null) litShader = Shader.Find("Standard");
-        Material snowMat = new Material(litShader);
-        snowMat.color = new Color(0.95f, 0.98f, 1f, 1f);
-        if (snowMat.HasProperty("_BaseColor")) snowMat.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1f, 1f));
 
-        var renderer = splashObj.GetComponent<ParticleSystemRenderer>();
+        var renderer = splashObj.GetComponent<ParticleSystemRenderer>(); // (en SpawnSnowImpactSplash conserva el nombre de su variable renderer)
         renderer.renderMode = ParticleSystemRenderMode.Mesh;
         renderer.mesh = sphereMesh;
-        renderer.material = snowMat;
+        if (litShader != null)
+        {
+            Material snowMat = new Material(litShader);
+            snowMat.color = new Color(0.95f, 0.98f, 1f, 1f);
+            if (snowMat.HasProperty("_BaseColor"))
+            {
+                snowMat.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1f, 1f));
+            }
+            renderer.material = snowMat;
+        }
 
         ps.Play();
         Destroy(splashObj, 1.3f);
@@ -740,19 +747,23 @@ public class SealController : MonoBehaviour
         Mesh sphereMesh = tempSphere.GetComponent<MeshFilter>().sharedMesh;
         Destroy(tempSphere);
 
-        Shader litShader = Shader.Find("Universal Render Pipeline/Simple Lit");
+        Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+        if (litShader == null) litShader = Shader.Find("Sprites/Default");
         if (litShader == null) litShader = Shader.Find("Standard");
-        Material snowMat = new Material(litShader);
-        snowMat.color = new Color(0.95f, 0.98f, 1f, 1f);
-        if (snowMat.HasProperty("_BaseColor"))
-        {
-            snowMat.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1f, 1f));
-        }
 
-        var renderer = trailObj.GetComponent<ParticleSystemRenderer>();
+        var renderer = trailObj.GetComponent<ParticleSystemRenderer>(); // (en SpawnSnowImpactSplash conserva el nombre de su variable renderer)
         renderer.renderMode = ParticleSystemRenderMode.Mesh;
         renderer.mesh = sphereMesh;
-        renderer.material = snowMat;
+        if (litShader != null)
+        {
+            Material snowMat = new Material(litShader);
+            snowMat.color = new Color(0.95f, 0.98f, 1f, 1f);
+            if (snowMat.HasProperty("_BaseColor"))
+            {
+                snowMat.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1f, 1f));
+            }
+            renderer.material = snowMat;
+        }
 
         slideTrailPS.Play();
     }
