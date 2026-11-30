@@ -23,9 +23,6 @@ public class IceHoleSeal : MonoBehaviour
 
     void Start()
     {
-        // Ajustamos la altura Y del agujero exactamente a la superficie de la pista debajo de él
-        SnapToTrackSurface();
-
         if (playerTransform == null)
         {
             SealController player = FindAnyObjectByType<SealController>();
@@ -45,19 +42,33 @@ public class IceHoleSeal : MonoBehaviour
                 containerBaseLocalPos.z
             );
         }
+
+        // Ajustamos la altura Y del agujero exactamente a la superficie superior de la nieve
+        SnapToTrackSurface();
     }
 
     void SnapToTrackSurface()
     {
-        Vector3 rayOrigin = transform.position + Vector3.up * 3f;
-        if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, 6f))
+        float surfaceY = 0.5f;
+
+        if (transform.parent != null)
         {
-            transform.position = new Vector3(
-                transform.position.x,
-                hit.point.y + 0.005f,
-                transform.position.z
-            );
+            Transform suelo = transform.parent.Find("Suelo");
+            if (suelo != null)
+            {
+                surfaceY = suelo.position.y + (suelo.lossyScale.y * 0.5f);
+            }
+            else
+            {
+                surfaceY = transform.parent.position.y + 0.5f;
+            }
         }
+
+        transform.position = new Vector3(
+            transform.position.x,
+            surfaceY + 0.005f,
+            transform.position.z
+        );
     }
 
     void Update()

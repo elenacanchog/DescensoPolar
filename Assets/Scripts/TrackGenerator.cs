@@ -10,11 +10,10 @@ public class TrackGenerator : MonoBehaviour
 
     [Header("Referencias y Configuración")]
     public Transform playerTransform;
-    public float trackLength = 40f;
+    public float trackLength = 50f;
     public int initialTracks = 5;
 
     private float spawnZ = 0f;
-    private int trackIndex = 0;
     private List<GameObject> activeTracks = new List<GameObject>();
     private float[] lanes = new float[] { -3.5f, 0f, 3.5f };
 
@@ -36,7 +35,6 @@ public class TrackGenerator : MonoBehaviour
     void BuildInitialTracks()
     {
         int backTracks = 4;
-        trackIndex = 0;
         spawnZ = -trackLength * backTracks;
         for (int i = 0; i < initialTracks + backTracks; i++)
         {
@@ -57,11 +55,7 @@ public class TrackGenerator : MonoBehaviour
 
     void SpawnTrack(bool spawnObjects)
     {
-        // Alternamos 2 mm de altura entre tramos pares e impares para evitar el parpadeo en las uniones
-        float antiZFightY = (trackIndex % 2 == 0) ? 0f : 0.002f;
-        trackIndex++;
-
-        GameObject newTrack = Instantiate(trackPrefab, new Vector3(0f, antiZFightY, spawnZ), Quaternion.identity);
+        GameObject newTrack = Instantiate(trackPrefab, new Vector3(0f, 0f, spawnZ), Quaternion.identity);
         activeTracks.Add(newTrack);
 
         if (spawnObjects)
@@ -78,7 +72,7 @@ public class TrackGenerator : MonoBehaviour
         bool fishEnabled = GameSettings.GetActiveFishEnabled();
         List<GameObject> allowedObstacles = GetAllowedObstacles();
 
-        float[] rowOffsets = new float[] { 10f, 28f };
+        float[] rowOffsets = new float[] { -12.5f, 12.5f };
 
         foreach (float offsetZ in rowOffsets)
         {
