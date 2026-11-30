@@ -1457,6 +1457,7 @@ public class UIButtonJuice : MonoBehaviour, IPointerEnterHandler, IPointerExitHa
     public void OnPointerDown(PointerEventData eventData)
     {
         targetScale = Vector3.one * 0.96f;
+        if (AudioManager.instance != null) AudioManager.instance.PlayClick();
     }
 
     public void OnPointerUp(PointerEventData eventData)

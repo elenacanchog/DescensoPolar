@@ -20,6 +20,10 @@ public class GameManager : MonoBehaviour
     private float startZ;
     private ArcticUIBuilder uiBuilder;
 
+    // Control para detectar 3 peces recogidos seguidos
+    private int fishComboCount = 0;
+    private float lastFishTime = -10f;
+
     void Awake()
     {
         instance = this;
@@ -58,6 +62,7 @@ public class GameManager : MonoBehaviour
             isTransitioning = false;
             if (cam != null) cam.EnterMenuShowcase();
             if (uiBuilder != null) uiBuilder.ShowStartScreen();
+            if (AudioManager.instance != null) AudioManager.instance.PlayMenuMusic();
         }
     }
 
@@ -90,13 +95,34 @@ public class GameManager : MonoBehaviour
         if (!hasStarted || isGameOver) return;
 
         fishCount++;
+
+        // Comprobamos si este pez es consecutivo al anterior (menos de 1.2 s de diferencia)
+        if (Time.time - lastFishTime <= 1.2f)
+        {
+            fishComboCount++;
+        }
+        else
+        {
+            fishComboCount = 1;
+        }
+        lastFishTime = Time.time;
+
+        if (fishComboCount >= 3)
+        {
+            fishComboCount = 0;
+            if (AudioManager.instance != null) AudioManager.instance.PlayFishCombo();
+        }
+        else
+        {
+            if (AudioManager.instance != null) AudioManager.instance.PlayFishSingle();
+        }
+
         if (uiBuilder != null)
         {
             uiBuilder.UpdateHUD(Mathf.FloorToInt(distance), fishCount);
         }
     }
 
-    // Llamado al pulsar "JUGAR" en la pantalla de inicio: lanza la transición de cámara
     public void StartGame()
     {
         if (hasStarted || isTransitioning) return;
@@ -107,6 +133,11 @@ public class GameManager : MonoBehaviour
         if (uiBuilder != null)
         {
             uiBuilder.HideAllScreens();
+        }
+
+        if (AudioManager.instance != null)
+        {
+            AudioManager.instance.PlayGameplayMusic();
         }
 
         float transitionTime = 0.9f;
@@ -134,6 +165,11 @@ public class GameManager : MonoBehaviour
         hasStarted = true;
         isGameOver = false;
 
+        if (AudioManager.instance != null)
+        {
+            AudioManager.instance.PlayGameplayMusic();
+        }
+
         if (uiBuilder != null)
         {
             uiBuilder.ShowGameplayHUD();
@@ -146,6 +182,7 @@ public class GameManager : MonoBehaviour
         if (isGameOver) return;
 
         isGameOver = true;
+
         int finalDistance = Mathf.FloorToInt(distance);
 
         DifficultyMode mode = GameSettings.CurrentMode;

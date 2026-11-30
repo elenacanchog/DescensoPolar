@@ -300,6 +300,11 @@ public class SnowballPursuit : MonoBehaviour
 
             SpawnSnowballShatter(impactPos, radius);
 
+            if (AudioManager.instance != null)
+            {
+                AudioManager.instance.PlaySnowballHit();
+            }
+
             // Iniciamos el colapso breve de 0.12s contra el obstáculo sin destruirlo
             currentState = State.Shattering;
             stateTimer = 0f;

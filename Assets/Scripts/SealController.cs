@@ -36,6 +36,8 @@ public class SealController : MonoBehaviour
     private float horizontalInput;
     private float lastTrackGroundY;
     private bool wasGrounded = true;
+    private float groundAudioGraceTimer = 0f;
+    private float previousHorizontalInput = 0f;
 
     // Postura original del modelo hijo "Seal" (para respetar su rotación X = 180 y escala 12)
     private Vector3 visualBaseLocalPos;
@@ -108,18 +110,22 @@ public class SealController : MonoBehaviour
     {
         if (isSquashed)
         {
+            previousHorizontalInput = 0f;
             UpdateSquashAnimation();
             return;
         }
 
         if (isSinking)
         {
+            previousHorizontalInput = 0f;
             UpdateSinkingAnimation();
             return;
         }
 
         if (GameManager.instance != null && (!GameManager.instance.hasStarted || GameManager.instance.isGameOver))
         {
+            previousHorizontalInput = 0f;
+
             if (isIntroHopping)
             {
                 introHopTimer += Time.deltaTime;
@@ -152,6 +158,14 @@ public class SealController : MonoBehaviour
         }
 
         bool grounded = IsGrounded();
+        if (grounded)
+        {
+            groundAudioGraceTimer = 0.08f;
+        }
+        else
+        {
+            groundAudioGraceTimer -= Time.deltaTime;
+        }
 
         if (grounded && Mathf.Abs(transform.position.x) <= trackEdgeX)
         {
@@ -165,6 +179,7 @@ public class SealController : MonoBehaviour
         wasGrounded = grounded;
 
         horizontalInput = 0f;
+
         if (Keyboard.current != null)
         {
             if (Mathf.Abs(transform.position.x) <= trackEdgeX)
@@ -181,8 +196,25 @@ public class SealController : MonoBehaviour
                 if (Keyboard.current.spaceKey.wasPressedThisFrame && grounded)
                 {
                     rb.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+                    groundAudioGraceTimer = 0f;
+                    if (AudioManager.instance != null) AudioManager.instance.PlaySealJump();
                 }
             }
+        }
+
+        bool effectivelyGrounded = grounded || groundAudioGraceTimer > 0f;
+        if (effectivelyGrounded && Mathf.Abs(transform.position.x) <= trackEdgeX)
+        {
+            if (horizontalInput != 0f && horizontalInput != previousHorizontalInput)
+            {
+                float speedRatio = currentForwardSpeed / Mathf.Max(1f, forwardSpeed);
+                if (AudioManager.instance != null) AudioManager.instance.PlayLaneSwitch(speedRatio);
+            }
+            previousHorizontalInput = horizontalInput;
+        }
+        else
+        {
+            previousHorizontalInput = 0f;
         }
 
         AnimateSealMovement(grounded);
@@ -292,6 +324,11 @@ public class SealController : MonoBehaviour
         isSquashed = true;
         squashTimer = 0f;
         squashSideSign = (transform.position.x >= 0f) ? -1f : 1f;
+
+        if (AudioManager.instance != null)
+        {
+            AudioManager.instance.PlaySnowballHit();
+        }
 
         if (!rb.isKinematic)
         {
@@ -487,6 +524,11 @@ public class SealController : MonoBehaviour
         sinkTimer = 0f;
         sinkSide = Mathf.Sign(transform.position.x);
 
+        if (AudioManager.instance != null)
+        {
+            AudioManager.instance.PlayOffTrackSink();
+        }
+
         if (sealVisual != null)
         {
             sealVisual.localPosition = visualBaseLocalPos;
@@ -596,6 +638,11 @@ public class SealController : MonoBehaviour
 
         if (collision.gameObject.CompareTag("Obstacle"))
         {
+            if (AudioManager.instance != null)
+            {
+                AudioManager.instance.PlayCollision();
+            }
+
             if (GameManager.instance != null)
             {
                 GameManager.instance.TriggerGameOver();
