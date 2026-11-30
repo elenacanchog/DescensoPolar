@@ -27,6 +27,11 @@ public class SealController : MonoBehaviour
     public float sinkDepth = 0.45f;         // Cuánto se entierra la foca en la nieve
     public float sideBankHeightOffset = 0.22f; // Altura extra de los montículos laterales
 
+    [Header("Estela de Nieve al Deslizarse")]
+    public bool enableSlideTrail = true;
+    public float baseTrailEmissionRate = 24f;   // Partículas por segundo en línea recta
+    public float turnExtraEmissionRate = 20f;   // Partículas extra al girar hacia los lados
+
     [Header("Estado en Partida (Solo lectura)")]
     [SerializeField] private float currentForwardSpeed;
 
@@ -38,6 +43,11 @@ public class SealController : MonoBehaviour
     private bool wasGrounded = true;
     private float groundAudioGraceTimer = 0f;
     private float previousHorizontalInput = 0f;
+
+    // Sistema de partículas continuo para la estela de nieve
+    private ParticleSystem slideTrailPS;
+    private ParticleSystem.EmissionModule slideTrailEmission;
+    private ParticleSystem.VelocityOverLifetimeModule slideTrailVelocity;
 
     // Postura original del modelo hijo "Seal" (para respetar su rotación X = 180 y escala 12)
     private Vector3 visualBaseLocalPos;
@@ -85,6 +95,7 @@ public class SealController : MonoBehaviour
         lastTrackGroundY = transform.position.y;
 
         ApplyGameSettings();
+        CreateSlideSnowTrail();
 
         if (snowPileTransform != null)
         {
@@ -109,11 +120,16 @@ public class SealController : MonoBehaviour
     void Update()
     {
 
-        if (GameManager.instance != null && GameManager.instance.isPaused) return;
+        if (GameManager.instance != null && GameManager.instance.isPaused)
+        {
+            UpdateSlideSnowTrail(false);
+            return;
+        }
 
         if (isSquashed)
         {
             previousHorizontalInput = 0f;
+            UpdateSlideSnowTrail(false);
             UpdateSquashAnimation();
             return;
         }
@@ -121,6 +137,7 @@ public class SealController : MonoBehaviour
         if (isSinking)
         {
             previousHorizontalInput = 0f;
+            UpdateSlideSnowTrail(false);
             UpdateSinkingAnimation();
             return;
         }
@@ -128,6 +145,7 @@ public class SealController : MonoBehaviour
         if (GameManager.instance != null && (!GameManager.instance.hasStarted || GameManager.instance.isGameOver))
         {
             previousHorizontalInput = 0f;
+            UpdateSlideSnowTrail(false);
 
             if (isIntroHopping)
             {
@@ -178,6 +196,10 @@ public class SealController : MonoBehaviour
         if (grounded && !wasGrounded)
         {
             landingSquash = 1f;
+            if (slideTrailPS != null && enableSlideTrail)
+            {
+                slideTrailPS.Emit(7);
+            }
         }
         wasGrounded = grounded;
 
@@ -221,6 +243,7 @@ public class SealController : MonoBehaviour
         }
 
         AnimateSealMovement(grounded);
+        UpdateSlideSnowTrail(grounded);
     }
 
     void FixedUpdate()
@@ -667,5 +690,103 @@ public class SealController : MonoBehaviour
         introHopTimer = 0f;
         introHopDuration = duration;
         introHopStartPos = transform.position;
+    }
+
+    void CreateSlideSnowTrail()
+    {
+        GameObject trailObj = new GameObject("EstelaNieveFoca");
+        trailObj.transform.SetParent(transform, false);
+        trailObj.transform.position = transform.position + new Vector3(0f, -0.40f, -0.78f);
+
+        slideTrailPS = trailObj.AddComponent<ParticleSystem>();
+        slideTrailPS.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+        var main = slideTrailPS.main;
+        main.playOnAwake = true;
+        main.loop = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.48f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 1.4f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.12f);
+        main.startColor = new Color(0.95f, 0.98f, 1f, 1f);
+        main.gravityModifier = 0.65f;
+        main.maxParticles = 180;
+
+        slideTrailEmission = slideTrailPS.emission;
+        slideTrailEmission.enabled = false;
+        slideTrailEmission.rateOverTime = baseTrailEmissionRate;
+
+        var shape = slideTrailPS.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(0.46f, 0.05f, 0.14f);
+
+        slideTrailVelocity = slideTrailPS.velocityOverLifetime;
+        slideTrailVelocity.enabled = true;
+        slideTrailVelocity.space = ParticleSystemSimulationSpace.World;
+        slideTrailVelocity.x = new ParticleSystem.MinMaxCurve(0f);
+        slideTrailVelocity.y = new ParticleSystem.MinMaxCurve(0.35f);
+        slideTrailVelocity.z = new ParticleSystem.MinMaxCurve(0f);
+
+        var sizeOverLifetime = slideTrailPS.sizeOverLifetime;
+        sizeOverLifetime.enabled = true;
+        AnimationCurve curve = new AnimationCurve();
+        curve.AddKey(0f, 1f);
+        curve.AddKey(0.45f, 0.80f);
+        curve.AddKey(1f, 0f);
+        sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, curve);
+
+        GameObject tempSphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        Mesh sphereMesh = tempSphere.GetComponent<MeshFilter>().sharedMesh;
+        Destroy(tempSphere);
+
+        Shader litShader = Shader.Find("Universal Render Pipeline/Simple Lit");
+        if (litShader == null) litShader = Shader.Find("Standard");
+        Material snowMat = new Material(litShader);
+        snowMat.color = new Color(0.95f, 0.98f, 1f, 1f);
+        if (snowMat.HasProperty("_BaseColor"))
+        {
+            snowMat.SetColor("_BaseColor", new Color(0.95f, 0.98f, 1f, 1f));
+        }
+
+        var renderer = trailObj.GetComponent<ParticleSystemRenderer>();
+        renderer.renderMode = ParticleSystemRenderMode.Mesh;
+        renderer.mesh = sphereMesh;
+        renderer.material = snowMat;
+
+        slideTrailPS.Play();
+    }
+
+    void UpdateSlideSnowTrail(bool grounded)
+    {
+        if (slideTrailPS == null) return;
+
+        // Mantenemos el emisor justo detrás de la cola de la foca y a ras de la nieve
+        slideTrailPS.transform.position = transform.position + new Vector3(0f, -0.40f, -0.78f);
+
+        bool canEmit = enableSlideTrail
+            && grounded
+            && !isSinking
+            && !isSquashed
+            && GameManager.instance != null
+            && GameManager.instance.hasStarted
+            && !GameManager.instance.isGameOver
+            && !GameManager.instance.isPaused
+            && Mathf.Abs(transform.position.x) <= trackEdgeX;
+
+        slideTrailEmission.enabled = canEmit;
+
+        if (canEmit)
+        {
+            float speedFactor = Mathf.Clamp01((currentForwardSpeed - forwardSpeed) / Mathf.Max(1f, maxForwardSpeed - forwardSpeed));
+            float turnFactor = Mathf.Abs(horizontalInput);
+
+            float rate = Mathf.Lerp(baseTrailEmissionRate, baseTrailEmissionRate * 1.5f, speedFactor)
+                         + (turnFactor * turnExtraEmissionRate);
+            slideTrailEmission.rateOverTime = rate;
+
+            // Al girar hacia un lado, la nieve sale proyectada ligeramente hacia el lado opuesto
+            slideTrailVelocity.x = new ParticleSystem.MinMaxCurve(-horizontalInput * 1.25f);
+        }
     }
 }
