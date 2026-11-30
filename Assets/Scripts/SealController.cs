@@ -108,6 +108,9 @@ public class SealController : MonoBehaviour
 
     void Update()
     {
+
+        if (GameManager.instance != null && GameManager.instance.isPaused) return;
+
         if (isSquashed)
         {
             previousHorizontalInput = 0f;

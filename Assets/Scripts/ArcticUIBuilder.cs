@@ -82,6 +82,12 @@ public class ArcticUIBuilder : MonoBehaviour
     private RectTransform gameOverRetryBtnRect;
     private RectTransform gameOverMenuBtnRect;
 
+    // Controles de Pausa
+    private GameObject pauseRoot;
+    private RectTransform pauseCardRect;
+    private Slider pauseVolumeSlider;
+    private TextMeshProUGUI pauseVolumeValueText;
+
     private bool isRefreshingUI = false;
     private float cardAnimTimer = 0f;
     private RectTransform activeAnimatedCard;
@@ -108,6 +114,7 @@ public class ArcticUIBuilder : MonoBehaviour
         BuildStartScreen();
         BuildSettingsModal();
         BuildGameOverScreen();
+        BuildPauseScreen();
 
         RefreshSettingsUI();
         RefreshStartBadges();
@@ -849,6 +856,101 @@ public class ArcticUIBuilder : MonoBehaviour
     }
 
     // =========================================================================
+    // 5. PANTALLA DE PAUSA (TECLA ESC)
+    // =========================================================================
+    void BuildPauseScreen()
+    {
+        pauseRoot = CreateFullRect("Arctic_PauseScreen", transform);
+
+        RectTransform veil = CreatePanel(pauseRoot.transform, "PauseVeil", new Color(0.01f, 0.04f, 0.10f, 0.72f), null);
+        StretchFull(veil, 0f, 0f);
+
+        pauseCardRect = CreateCard(pauseRoot.transform, "PauseCard", new Vector2(560f, 414f), colCardBg, colAuroraCyan);
+        pauseCardRect.anchorMin = new Vector2(0.5f, 0.5f);
+        pauseCardRect.anchorMax = new Vector2(0.5f, 0.5f);
+        pauseCardRect.pivot = new Vector2(0.5f, 0.5f);
+        pauseCardRect.anchoredPosition = Vector2.zero;
+
+        // Cabecera
+        TextMeshProUGUI pauseTitle = CreateTMP(pauseCardRect, "PauseTitle", "JUEGO EN PAUSA", uiFont, 34, Color.white, TextAlignmentOptions.Center);
+        SetTopAnchored(pauseTitle.rectTransform, 500f, 42f, 0f, -20f);
+
+        TextMeshProUGUI pauseHint = CreateTMP(pauseCardRect, "PauseHint", "Pulsa Esc para continuar", uiFont, 17, colTextMuted, TextAlignmentOptions.Center);
+        SetTopAnchored(pauseHint.rectTransform, 500f, 24f, 0f, -64f);
+
+        // Controlador de Volumen General
+        RectTransform volBox = CreatePanel(pauseCardRect, "PauseVolBox", colSubCardBg, roundedPanelSprite);
+        SetTopAnchored(volBox, 480f, 70f, 0f, -100f);
+
+        TextMeshProUGUI volLabel = CreateTMP(volBox, "PauseVolLabel", "Volumen General", uiFont, 19, colTextIce, TextAlignmentOptions.Left);
+        SetLeftTopAnchored(volLabel.rectTransform, 260f, 24f, 18f, -8f);
+
+        pauseVolumeValueText = CreateTMP(volBox, "PauseVolVal", "100 %", uiFont, 19, colAuroraCyan, TextAlignmentOptions.Right);
+        SetRightTopAnchored(pauseVolumeValueText.rectTransform, 120f, 24f, -18f, -8f);
+
+        pauseVolumeSlider = CreateStyledSlider(volBox, "PauseVolSlider", 444f, 0f, 1f, false, (val) =>
+        {
+            if (isRefreshingUI) return;
+            GameSettings.SetVolume(val);
+            if (pauseVolumeValueText != null)
+            {
+                pauseVolumeValueText.text = Mathf.RoundToInt(val * 100f) + " %";
+            }
+        });
+        SetLeftTopAnchored(pauseVolumeSlider.GetComponent<RectTransform>(), 444f, 24f, 18f, -36f);
+
+        // Botón protagonista: REANUDAR (destacado en verde esmeralda)
+        Button resumeBtn = CreateStyledButton(
+            pauseCardRect,
+            "BtnReanudar",
+            "REANUDAR",
+            new Vector2(480f, 56f),
+            new Vector2(0f, -188f),
+            colAuroraEmerald,
+            Color.white,
+            25
+        );
+        resumeBtn.onClick.AddListener(() =>
+        {
+            if (GameManager.instance != null) GameManager.instance.ResumeGame();
+        });
+
+        // Botón secundario: REINICIAR
+        Button restartBtn = CreateStyledButton(
+            pauseCardRect,
+            "BtnReiniciarPausa",
+            "REINICIAR",
+            new Vector2(480f, 50f),
+            new Vector2(0f, -258f),
+            colButtonNeutral,
+            colTextIce,
+            22
+        );
+        restartBtn.onClick.AddListener(() =>
+        {
+            if (GameManager.instance != null) GameManager.instance.RestartGame();
+        });
+
+        // Botón secundario: MENÚ PRINCIPAL
+        Button menuBtn = CreateStyledButton(
+            pauseCardRect,
+            "BtnMenuPausa",
+            "MENÚ PRINCIPAL",
+            new Vector2(480f, 50f),
+            new Vector2(0f, -322f),
+            colButtonNeutral,
+            colTextIce,
+            22
+        );
+        menuBtn.onClick.AddListener(() =>
+        {
+            if (GameManager.instance != null) GameManager.instance.ReturnToMainMenu();
+        });
+
+        pauseRoot.SetActive(false);
+    }
+
+    // =========================================================================
     // CONTROL DE ESTADOS DE PANTALLA
     // =========================================================================
     public void ShowStartScreen()
@@ -859,6 +961,7 @@ public class ArcticUIBuilder : MonoBehaviour
         if (settingsModalRoot != null) settingsModalRoot.SetActive(false);
         if (hudRoot != null) hudRoot.SetActive(false);
         if (gameOverRoot != null) gameOverRoot.SetActive(false);
+        if (pauseRoot != null) pauseRoot.SetActive(false);
     }
 
     public void HideAllScreens()
@@ -867,6 +970,7 @@ public class ArcticUIBuilder : MonoBehaviour
         if (settingsModalRoot != null) settingsModalRoot.SetActive(false);
         if (hudRoot != null) hudRoot.SetActive(false);
         if (gameOverRoot != null) gameOverRoot.SetActive(false);
+        if (pauseRoot != null) pauseRoot.SetActive(false);
     }
 
     public void ShowGameplayHUD()
@@ -875,12 +979,27 @@ public class ArcticUIBuilder : MonoBehaviour
         if (settingsModalRoot != null) settingsModalRoot.SetActive(false);
         if (hudRoot != null) hudRoot.SetActive(true);
         if (gameOverRoot != null) gameOverRoot.SetActive(false);
+        if (pauseRoot != null) pauseRoot.SetActive(false);
+    }
+
+    public void ShowPauseScreen()
+    {
+        if (hudRoot != null) hudRoot.SetActive(false);
+        if (pauseRoot != null) pauseRoot.SetActive(true);
+
+        isRefreshingUI = true;
+        if (pauseVolumeSlider != null) pauseVolumeSlider.value = GameSettings.MasterVolume;
+        if (pauseVolumeValueText != null) pauseVolumeValueText.text = Mathf.RoundToInt(GameSettings.MasterVolume * 100f) + " %";
+        isRefreshingUI = false;
+
+        PlayCardPopAnimation(pauseCardRect);
     }
 
     public void ShowGameOverScreen(int finalDistance, int fishCount, int bestDistance, bool isNewRecord, DifficultyMode mode)
     {
         if (hudRoot != null) hudRoot.SetActive(false);
         if (gameOverRoot != null) gameOverRoot.SetActive(true);
+        if (pauseRoot != null) pauseRoot.SetActive(false);
 
         if (newRecordBadge != null)
         {
