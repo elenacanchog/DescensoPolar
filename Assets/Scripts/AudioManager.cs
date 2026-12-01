@@ -1,5 +1,7 @@
 using System.Collections;
+using System.Runtime.InteropServices;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class AudioManager : MonoBehaviour
 {
@@ -62,9 +64,24 @@ public class AudioManager : MonoBehaviour
     private AudioSource slideSource;
     private Coroutine sealCutRoutine;
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+    private bool webAudioUnlocked = false;
+
+    [DllImport("__Internal")]
+    private static extern void InitWebGLAudioUnlock();
+#endif
+
     void Awake()
     {
         instance = this;
+        GameSettings.EnsureLoaded();
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        InitWebGLAudioUnlock();
+#endif
+
+        AudioListener.pause = false;
+        AudioListener.volume = GameSettings.MasterVolume;
 
         musicSource = gameObject.AddComponent<AudioSource>();
         musicSource.loop = true;
@@ -87,8 +104,37 @@ public class AudioManager : MonoBehaviour
         slideSource.playOnAwake = false;
     }
 
+    void Start()
+    {
+        if (menuMusicClip != null)
+        {
+            Debug.Log($"[AudioCheck] MenuClip: {menuMusicClip.name} | Estado: {menuMusicClip.loadState} | Duracion: {menuMusicClip.length}s | Vol: {AudioListener.volume}");
+        }
+    }
+
     void Update()
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (!webAudioUnlocked)
+        {
+            bool userInteracted = (Mouse.current != null && (Mouse.current.leftButton.wasPressedThisFrame || Mouse.current.rightButton.wasPressedThisFrame)) ||
+                                  (Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame);
+            if (userInteracted)
+            {
+                webAudioUnlocked = true;
+                AudioListener.pause = false;
+                AudioListener.volume = GameSettings.MasterVolume;
+
+                if (musicSource != null && musicSource.clip != null)
+                {
+                    float clipVol = (musicSource.clip == menuMusicClip) ? menuMusicVolume : gameplayMusicVolume;
+                    musicSource.volume = musicVolume * clipVol;
+                    musicSource.Play();
+                }
+            }
+        }
+#endif
+
         if (musicSource != null && musicSource.isPlaying && musicSource.clip != null)
         {
             float clipVol = (musicSource.clip == menuMusicClip) ? menuMusicVolume : gameplayMusicVolume;
@@ -114,11 +160,19 @@ public class AudioManager : MonoBehaviour
     private void PlayMusicTrack(AudioClip clip, float individualVolume)
     {
         if (musicSource == null || clip == null) return;
-        if (musicSource.clip == clip && musicSource.isPlaying) return;
 
+        bool sameClipPlaying = (musicSource.clip == clip && musicSource.isPlaying);
         musicSource.clip = clip;
         musicSource.volume = musicVolume * individualVolume;
-        musicSource.Play();
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (!webAudioUnlocked) return;
+#endif
+
+        if (!sameClipPlaying)
+        {
+            musicSource.Play();
+        }
     }
 
     public void PlaySealJump()
@@ -176,7 +230,10 @@ public class AudioManager : MonoBehaviour
 
         impactSource.Stop();
         impactSource.clip = clip;
-        impactSource.time = Mathf.Clamp(startOffset, 0f, Mathf.Max(0f, clip.length - 0.05f));
+        if (startOffset > 0.01f)
+        {
+            impactSource.time = Mathf.Clamp(startOffset, 0f, Mathf.Max(0f, clip.length - 0.05f));
+        }
         impactSource.volume = sfxVolume * individualVolume;
         impactSource.Play();
     }
@@ -197,9 +254,11 @@ public class AudioManager : MonoBehaviour
 
         slideSource.Stop();
         slideSource.clip = laneSwitchClip;
-        slideSource.time = Mathf.Clamp(slideStartOffset, 0f, Mathf.Max(0f, laneSwitchClip.length - 0.05f));
+        if (slideStartOffset > 0.01f)
+        {
+            slideSource.time = Mathf.Clamp(slideStartOffset, 0f, Mathf.Max(0f, laneSwitchClip.length - 0.05f));
+        }
 
-        // Escala suavemente el tono con la velocidad y añade un matiz orgánico en cada giro
         float basePitch = Mathf.Lerp(0.96f, 1.15f, Mathf.Clamp01((speedRatio - 1f) * 0.8f));
         slideSource.pitch = basePitch + Random.Range(-0.04f, 0.04f);
         slideSource.volume = sfxVolume * laneSwitchVolume;
